@@ -144,6 +144,7 @@
   const govde = (q) => q.s.map(([k, t], i) => k === "k" ? pre(t) : i ? `<p>${md(t)}</p>` : `<h2 class="soru-metin" id="soru-metin" tabindex="-1">${md(t)}</h2>`).join("");
   // Options that are code read better in monospace; prose options stay as text.
   const sikMetni = (o) => /^(#pragma|map\(|schedule\(|A\[|reduction\(\+?\*?:?\w*\)$|(first|last)?private\(|shared\(|depend\(|Open|Close|Process32|GetProcess|-)/.test(o) && !/ (ve|eklemek|çağrılır)\b/.test(o) ? `<code>${esc(o)}</code>` : md(o);
+  let GERI = null; // what the last section reset removed, until something is answered
   let G = null, konuCizili = null, gor = "soru";
 
   function coz() {
@@ -182,7 +183,7 @@
     const ic = $(".soru-ic"), nokta = [...k.sorular, "i-" + k.id];
     const kisa = q.o.every((o) => o.replace(/[~`*]/g, "").length <= 24);
     ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", tekrar edilecek" : ""}">${ad}</button>`; }).join("") +
-      `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} title="Bu konunun cevaplarını silip baştan başla">${ikon("silgi")}<span>Konuyu sil</span></button></nav>` +
+      (GERI && GERI.id === k.id ? `<button type="button" class="mini geri" data-geral>${ikon("yeniden")}<span>Geri al</span></button>` : `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} aria-label="Bu bölümü sıfırla" title="Bu bölümdeki cevaplarını temizler, soruları baştan çözersin">${ikon("silgi")}<span>Bu bölümü sıfırla</span></button>`) + `</nav>` +
       `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
       `<ol class="siklar ${kisa ? "kisa" : ""}" aria-label="Şıklar">` + G.sira.map((o, i) => {
         const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "diger";
@@ -254,7 +255,7 @@
   function cevapla(o) {
     if (!G || G.sec !== null || G.siliniyor) return;
     const k = konuOf[G.n], onceden = bitti(k);
-    const q = soruOf(G.n); G.sec = o; G.goster = "neden"; D.sec[G.n] = { o, sira: G.sira }; D.sonc = G.n;
+    GERI = null; const q = soruOf(G.n); G.sec = o; G.goster = "neden"; D.sec[G.n] = { o, sira: G.sira }; D.sonc = G.n;
     if (!D.kuyruk.some((k) => k.n === G.n)) D.ana = G.n;
     isleCevap(G.n, o === q.a); G.damga = !onceden && bitti(k); const konuBitti = G.damga; ust(); konuSeridi(k); soruCiz(k);
     duyur(o === q.a ? "Doğru cevap." + (konuBitti ? " Bu konu bitti." : "") : "Yanlış. Doğru cevap: " + q.o[q.a]);
@@ -263,7 +264,7 @@
   }
   // The answers are already gone from the record; the eraser only shows it.
   function silgi(k, ilk) {
-    const g = G, n = $(".noktalar"), son = () => { if (G !== g) return; if (D.sekme === "coz") ac(ilk); else { D.sira = ilk; G = null; kaydet(); ust(); } duyur(k.ad + " konusu sıfırlandı."); };
+    const g = G, n = $(".noktalar"), son = () => { if (G !== g) return; if (D.sekme === "coz") ac(ilk); else { D.sira = ilk; G = null; kaydet(); ust(); } duyur(k.ad + " bölümü sıfırlandı. Geri al düğmesiyle dönebilirsin."); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return son();
     g.siliniyor = true; n.insertAdjacentHTML("beforeend", '<span class="silgi" aria-hidden="true"></span>');
     const w = Math.min(n.clientWidth, $$("[data-n]", n).length * 46), t = 800, e = n.lastElementChild;
@@ -284,12 +285,13 @@
     if (d.k) { const k = KONULAR.find((x) => x.id === d.k); return ac(k.sorular.find((n) => durum(n) !== "d") || k.sorular[0]); }
     if ("yeniden" in d) return ac(G.n, true, true);
     if ("konusil" in d) {
-      if (!d.emin) { d.emin = 1; b.lastElementChild.textContent = "Emin misin?"; b.classList.add("emin"); return; }
-      const k = konuOf[G.n], hepsi = [...k.sorular, "i-" + k.id];
+      const k = konuOf[G.n], hepsi = [...k.sorular, "i-" + k.id], al = (o) => Object.fromEntries(hepsi.filter((n) => o[n]).map((n) => [n, o[n]]));
+      GERI = { id: k.id, n: G.n, c: al(D.c), sec: al(D.sec), kuyruk: D.kuyruk.filter((x) => hepsi.includes(x.n)), ana: D.ana };
       hepsi.forEach((n) => { delete D.c[n]; delete D.sec[n]; delete KR[n]; }); D.kuyruk = D.kuyruk.filter((x) => !hepsi.includes(x.n)); if (hepsi.includes(D.ana)) D.ana = null;
       kaydet(); b.disabled = true; return silgi(k, hepsi[0]);
     }
     if (d.n) return ac(d.n); if (d.o !== undefined) return cevapla(+d.o); if (d.g) return gorunum(d.g); if (d.git) return git(d.git);
+    if ("geral" in d) { const g = GERI; GERI = null; Object.assign(D.c, g.c); Object.assign(D.sec, g.sec); D.kuyruk.push(...g.kuyruk); D.ana = g.ana; ac(g.n); return duyur("Cevapların geri geldi."); }
     if (d.neden !== undefined) { G.goster = G.goster === +d.neden ? "neden" : +d.neden; panelCiz(); return duyur($(".panel-ic").textContent); }
     if (d.p) { G.goster = G.goster === d.p ? (G.sec === null ? "" : "neden") : d.p; if (d.p === "kar" && G.sec === null) { D.kar = G.goster === "kar"; kaydet(); } panelCiz(); sigdir(); const f = $(`[data-p=${d.p}]`); f.focus({ preventScroll: true }); if (d.p === "kar" && G.goster === "kar") f.scrollIntoView({ block: "nearest" }); else if (d.p !== "kar") duyur($(".panel-ic").textContent); return; }
     if ("sil" in d) { delete KR[G.n]; return karala(); }
@@ -300,7 +302,7 @@
     if ("dbitir" in d) { const bos = D.sinav.q.length - Object.keys(D.sinav.cvp).length; if (bos && !D.sinav.sor) { D.sinav.sor = true; sinavCiz(); return $("[data-dbitir]").focus(); } return denemeBitir(); }
     if ("dyeni" in d) { D.sinav = null; kaydet(); return deneme(); }
     if ("yazdir" in d) return window.print();
-    if ("sifirla" in d) { if (!d.emin) { d.emin = 1; b.textContent = "Emin misin? Bütün cevaplar silinir"; return; } const { yaz, ders, okundu } = D; D = Object.assign(bosD(), { yaz, ders, okundu }); D.sekme = "son"; G = null; kaydet(); ust(); return son(); }
+    if ("sifirla" in d) { if (!d.emin) { d.emin = 1; b.textContent = "Emin misin? Bütün cevaplar silinir"; return; } const { yaz, ders, okundu } = D; D = Object.assign(bosD(), { yaz, ders, okundu }); D.sekme = "son"; G = null; GERI = null; kaydet(); ust(); return son(); }
   });
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || $("#plan").open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest(".sim")) return;

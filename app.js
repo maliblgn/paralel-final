@@ -4,7 +4,7 @@
   const $ = (s, k = document) => k.querySelector(s), $$ = (s, k = document) => [...k.querySelectorAll(s)];
   const SINAV = new Date(2026, 11, 30, 16, 30), ANAHTAR = "pp-final-v1", HARF = "ABCDE";
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const IK = { dogru: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', yanlis: '<path d="M6 6l12 12M18 6L6 18"/>', uyari: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/>', fikir: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0z"/>', kitap: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>', sag: '<path d="M9 5l7 7-7 7"/>', sol: '<path d="M15 5l-7 7 7 7"/>', tema: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>' };
+  const IK = { dogru: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', yanlis: '<path d="M6 6l12 12M18 6L6 18"/>', uyari: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.1"/>', fikir: '<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0z"/>', kitap: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>', silgi: '<path d="M8 19h12M14.5 5l5 5-9 9H8l-4-4z"/><path d="M9.5 10l5 5"/>', liste: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/>', yeniden: '<path d="M5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 3.5V8H9"/>', kalem: '<path d="M4 20l1.2-4.5L16 4.7l3.3 3.3L8.5 18.8z"/>', sag: '<path d="M9 5l7 7-7 7"/>', sol: '<path d="M15 5l-7 7 7 7"/>', tema: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>' };
   const ikon = (a) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IK[a]}</svg>`;
 
   const KALEM = {
@@ -75,7 +75,7 @@
   // c[n]: d = right in a row, y = ever wrong, ilk = first answer was right, son = last result
   const durum = (n) => { const c = D.c[n]; return !c ? "" : c.son && !D.kuyruk.some((k) => k.n === n) ? "d" : "y"; };
   const bitti = (k) => k.sorular.every((n) => durum(n) === "d");
-  const damga = (vur) => `<span class="damga${vur ? " vur" : ""}">BİTTİ</span>`;
+  const damga = (vur) => `<span class="damga${vur ? " vur" : ""}" aria-hidden="true">BİTTİ</span>`;
   function isleCevap(n, dogru) {
     const c = D.c[n] || (D.c[n] = { d: 0, y: 0, ilk: dogru });
     c.son = dogru; c.d = dogru ? c.d + 1 : 0; if (!dogru) c.y = 1;
@@ -151,7 +151,8 @@
     const k = konuOf[G.n];
     if (!$(".iki", ana)) {
       ana.innerHTML = `<nav class="ayraclar" aria-label="Konular"></nav><div class="iki defter" data-gor="${gor}"><section class="pano konu" aria-label="Konu anlatımı" tabindex="0"></section><section class="soru" aria-label="Soru"><div class="soru-ic"></div><div class="alt"></div></section></div><div class="mobil-gecis"><button type="button" data-g="konu">Konu</button><button type="button" data-g="soru">Soru</button></div>`;
-      konuCizili = null;
+      konuCizili = null; let boy = ""; // only the outer size counts: fitting changes the inside and must not start itself again
+      new ResizeObserver(() => { const ic = $(".soru-ic"), b = ic && ic.offsetWidth + "x" + ic.offsetHeight; if (G && $(".panel") && b !== boy) { boy = b; sigdir(); } }).observe($(".soru-ic"));
     }
     konuSeridi(k); konuCiz(k); soruCiz(k); gorunum(gor);
   }
@@ -177,31 +178,73 @@
     p.scrollTo({ top: ust, behavior: yumusak && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
   }
   function soruCiz(k) {
-    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, dogru = cvp && G.sec === q.a, tekrar = D.kuyruk.some((x) => x.n === G.n);
+    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, tekrar = D.kuyruk.some((x) => x.n === G.n);
     const ic = $(".soru-ic"), nokta = [...k.sorular, "i-" + k.id];
-    ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", tekrar edilecek" : ""}">${ad}</button>`; }).join("") + `</nav>` + (nokta.some((n) => D.c[n]) ? `<p class="konu-sil"><button type="button" class="bag" data-konusil>Bu konuyu baştan çöz</button>${bitti(k) && !G.damga ? damga() : ""}</p>` : "") +
-      `<p class="kunye">${ikiz ? "İkiz soru. Bunu site üretti, hocanın listesinde yok." : "Soru " + G.n + " / 60"}${tekrar && !cvp ? ". Bunu daha önce kaçırdın, yeniden dene." : ""}</p>` + govde(q) +
-      `<ol class="siklar" aria-label="Şıklar">` + G.sira.map((o, i) => {
-        const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "", metin = sikMetni(q.o[o]);
-        return cvp ? `<li><div class="sik ${c}"><span class="harf">${HARF[i]}${c === "d" ? KALEM.halka : c === "y" ? KALEM.carpi : ""}</span><span><span class="${c === "y" ? "cizik" : ""}">${metin}</span>${c ? ` <span class="durum">${c === "d" ? "doğru cevap" : "sen bunu seçtin"}</span>` : ""}<span class="neden">${md(q.e[o])}</span></span></div></li>`
-          : `<li><button type="button" class="sik" data-o="${o}"><span class="harf" aria-hidden="true">${HARF[i]}</span><span>${metin}</span></button></li>`;
-      }).join("") + `</ol>` + (cvp && q.b ? (G.basit ? `<div class="basit"><p><b>Adım adım:</b></p><ol>${q.b.map((x) => `<li>${md(x)}</li>`).join("")}</ol></div>` : `<button type="button" class="dugme" data-basit>${ikon("fikir")}Hâlâ anlamadım, daha basit anlat</button>`) : "") + (cvp ? `<button type="button" class="bag yeniden" data-yeniden>Bu soruyu yeniden çöz</button>` : "") + `<div class="karalama"><button type="button" class="bag" data-kar aria-expanded="${!!D.kar}">${D.kar ? "Karalamayı kapat" : "Karalama yeri aç"}</button>${D.kar ? '<button type="button" class="bag" data-sil>Sil</button><canvas aria-label="Fareyle ya da parmakla çizebileceğin karalama alanı" role="img"></canvas>' : ""}</div>`;
-    karala();
-    if (cvp) $(".siklar").insertAdjacentHTML("beforebegin", `<p class="sonuc-satir ${dogru ? "d" : "y"}">${dogru ? KALEM.tik : ""}${dogru ? (D.kuyruk.some((x) => x.n === G.n) ? "Doğru! Pekişsin diye bir kez daha soracağım." : "Doğru!") : D.kuyruk.some((x) => x.n === G.n) ? "Olmadı. Birazdan yeniden soracağım." : "Olmadı."}${G.damga ? damga(true) : ""}</p>`); G.damga = false;
-    $(".alt").innerHTML = `<button type="button" class="dugme" data-geri aria-label="Listedeki önceki soru">${ikon("sol")}Önceki</button><span class="kisayol">${cvp ? "Enter: sonraki" : "A–E ile de seçebilirsin"}</span><button type="button" class="dugme ${cvp ? "ana" : ""}" data-ileri>${cvp ? "Sonraki" : "Atla"}${ikon("sag")}</button>`;
+    const kisa = q.o.every((o) => o.replace(/[~`*]/g, "").length <= 24);
+    ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", tekrar edilecek" : ""}">${ad}</button>`; }).join("") +
+      `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} title="Bu konunun cevaplarını silip baştan başla">${ikon("silgi")}<span>Konuyu sil</span></button></nav>` +
+      `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
+      `<ol class="siklar ${kisa ? "kisa" : ""}" aria-label="Şıklar">` + G.sira.map((o, i) => {
+        const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "diger";
+        return `<li class="${c}"><button type="button" class="sik ${c}" ${cvp ? "data-neden" : "data-o"}="${o}"><span class="harf" aria-hidden="true">${HARF[i]}${c === "d" ? KALEM.halka : c === "y" ? KALEM.carpi : ""}</span><span><span class="${c === "y" ? "cizik" : ""}">${sikMetni(q.o[o])}</span>${c === "d" ? '<span class="gizli"> doğru cevap</span>' : c === "y" ? '<span class="gizli"> senin seçimin, yanlış</span>' : ""}</span></button></li>`;
+      }).join("") + `</ol><section class="panel" aria-label="Açıklama"></section>`;
+    $$(".soru .damga").forEach((x) => x.remove()); if (bitti(k)) $(".soru").insertAdjacentHTML("beforeend", damga(G.damga));
+    G.damga = false; if (!G.goster) G.goster = cvp ? "neden" : D.kar ? "kar" : "";
+    panelCiz(); sigdir();
+    $(".alt").innerHTML = `<button type="button" class="dugme" data-geri aria-label="Listedeki önceki soru">${ikon("sol")}<span>Önceki</span></button><button type="button" class="dugme dar" data-g="konu">${ikon("kitap")}Konu</button>${cvp ? `<button type="button" class="dugme" data-yeniden aria-label="Bu soruyu yeniden çöz">${ikon("yeniden")}<span>Yeniden çöz</span></button>` : '<span class="kisayol">A–E ile de seçebilirsin</span>'}<button type="button" class="dugme ${cvp ? "ana" : ""}" data-ileri>${cvp ? "Sonraki" : "Atla"}${ikon("sag")}</button>`;
   }
+  /* The panel under the options: reasons, simple steps or the scratch area. g is "", "neden", "adim", "kar" or an option number. */
+  function panelIc(g) {
+    const q = soruOf(G.n), harf = (o) => HARF[G.sira.indexOf(o)], satir = (o, sinif, ad) => `<p class="${sinif}"><b>${ad}</b> ${md(q.e[o])}</p>`;
+    if (g === "adim") return `<ol class="adim">${q.b.map((x) => `<li>${md(x)}</li>`).join("")}</ol>`;
+    if (g === "kar") return `<canvas aria-label="Fareyle ya da parmakla çizebileceğin karalama alanı" role="img"></canvas><button type="button" class="mini" data-sil>${ikon("silgi")}Sil</button>`;
+    if (g === "hepsi") return "";
+    if (typeof g === "number" && g !== q.a && g !== G.sec) return satir(g, "", harf(g) + " neden yanlış?");
+    if (!g || G.sec === null) return "";
+    return (G.sec !== q.a ? satir(G.sec, "y", `Sen ${harf(G.sec)} dedin.`) : "") + satir(q.a, "d", `Doğrusu ${harf(q.a)}.`);
+  }
+  function panelBas(g) {
+    const q = soruOf(G.n), cvp = G.sec !== null, dogru = G.sec === q.a, dg = (k, i, a) => `<button type="button" class="mini" data-p="${k}" aria-pressed="${g === k}">${ikon(i)}<span>${a}</span></button>`;
+    return (cvp ? `<p class="sonuc-satir ${dogru ? "d" : "y"}">${dogru ? KALEM.tik : ""}${dogru ? "Doğru!" : "Olmadı."}</p>` : "") +
+      `<div class="araclar">${cvp && G.az ? dg("hepsi", "liste", "Tüm şıklar") : ""}${cvp && q.b ? dg("adim", "fikir", "Daha basit") : ""}${dg("kar", "kalem", "Karalama")}</div>`;
+  }
+  function panelCiz() {
+    const p = $(".panel"), g = G.goster;
+    p.innerHTML = `<div class="panel-bas">${panelBas(g)}</div><div class="panel-ic">${panelIc(g)}</div>`;
+    $$("[data-neden]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.neden === g)); $(".soru-ic").toggleAttribute("data-az", !!G.az && G.sec !== null && g !== "hepsi"); karala();
+  }
+  /* Pick the roomiest density at which the question fits together with its longest explanation. Every possible answer is
+     measured beforehand, so nothing moves or changes size when an option is picked. If even the tightest one is too tall,
+     the other options fold away after answering (data-az) and "Tüm şıklar" brings them back. */
+  function sigdir() {
+    const ic = $(".soru-ic"), p = $(".panel"); if (!p || !ic.clientHeight) return;
+    const g = G, q = soruOf(g.n), yan = [0, 1, 2, 3, 4].filter((o) => o !== q.a), ust = ic.scrollTop, li = $$(".siklar > li"), ilk = li.map((x) => x.className);
+    const kur = (sec, gs) => { G = Object.assign({}, g, { sec, az: ic.hasAttribute("data-az") }); p.innerHTML = `<div class="panel-bas">${panelBas("neden")}</div><div class="panel-ic">${panelIc(gs)}</div>`; };
+    const sigar = (hepsi) => { p.style.minHeight = "0"; let m = 0, ok = true;
+      for (const [o, x] of hepsi) { kur(o, x); if (ic.hasAttribute("data-az")) li.forEach((e, i) => { e.className = [q.a, o].includes(g.sira[i]) ? "" : "diger"; }); p.style.flex = "none"; m = Math.max(m, p.offsetHeight); p.style.flex = ""; if (ic.scrollHeight > ic.clientHeight) ok = false; }
+      p.style.minHeight = m + "px"; return ok; };
+    const tam = [...yan.map((o) => [o, "neden"]), ...(q.b ? [[yan[0], "adim"]] : [])];
+    ic.style.overflowY = "hidden"; // a scrollbar would narrow the text and change the result
+    ic.removeAttribute("data-az"); let s = 0, az = false;
+    const ara = (h, son = 5) => { for (; s < son; s++) { ic.dataset.sik = s; if (sigar(h)) return true; } s = son - 1; return false; };
+    if (!ara(tam)) {
+      az = true; s = 0; ara([[null, ""]]);
+      if (g.sec !== null) { ic.dataset.az = ""; ara(tam); }
+    }
+    li.forEach((e, i) => { e.className = ilk[i]; }); G = g; G.az = az; const mh = p.style.minHeight; panelCiz(); p.style.minHeight = mh; ic.style.overflowY = ""; ic.scrollTop = ust;
+  }
+  document.fonts.ready.then(() => { if (D.sekme === "coz" && G) sigdir(); });
   /* ---------- scratch area: one drawing per question, kept until the page closes ---------- */
   const KR = {};
   function karala() {
-    const cv = $(".karalama canvas"); if (!cv) return;
+    const cv = $(".panel canvas"); if (!cv) return;
     const o = Math.min(2, devicePixelRatio || 1), g = cv.getContext("2d"), n = G.n; cv.width = cv.clientWidth * o; cv.height = cv.clientHeight * o;
-    if (KR[n]) g.drawImage(KR[n], 0, 0, cv.width, cv.height);
+    if (KR[n]) g.drawImage(KR[n], 0, 0);
     let p = null; const yer = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * o, (e.clientY - r.top) * o]; };
     cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); p = yer(e); g.fillStyle = getComputedStyle(cv).color; g.beginPath(); g.arc(p[0], p[1], 1.2 * o, 0, 7); g.fill(); e.preventDefault(); };
     cv.onpointermove = (e) => { if (!p) return; g.strokeStyle = getComputedStyle(cv).color; g.lineWidth = 2.3 * o; g.lineCap = g.lineJoin = "round"; for (const x of e.getCoalescedEvents ? e.getCoalescedEvents() : [e]) { const q = yer(x); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); p = q; } };
-    cv.onpointerup = cv.onpointercancel = () => { p = null; const k = document.createElement("canvas"); k.width = cv.width; k.height = cv.height; k.getContext("2d").drawImage(cv, 0, 0); KR[n] = k; };
+    cv.onpointerup = cv.onpointercancel = () => { p = null; const k = document.createElement("canvas"); k.width = Math.max(cv.width, KR[n] ? KR[n].width : 0); k.height = Math.max(cv.height, KR[n] ? KR[n].height : 0); const kg = k.getContext("2d"); if (KR[n]) { kg.drawImage(KR[n], 0, 0); kg.clearRect(0, 0, cv.width, cv.height); } kg.drawImage(cv, 0, 0); KR[n] = k; };
   }
-  addEventListener("resize", () => { if (D.sekme === "coz") karala(); });
   function ac(n, odak = true, taze = false) {
     if (typeof n !== "number" && /^\d+$/.test(n)) n = +n;
     if (taze) delete D.sec[n];
@@ -211,11 +254,11 @@
   function cevapla(o) {
     if (!G || G.sec !== null || G.siliniyor) return;
     const k = konuOf[G.n], onceden = bitti(k);
-    const q = soruOf(G.n); G.sec = o; D.sec[G.n] = { o, sira: G.sira }; D.sonc = G.n;
+    const q = soruOf(G.n); G.sec = o; G.goster = "neden"; D.sec[G.n] = { o, sira: G.sira }; D.sonc = G.n;
     if (!D.kuyruk.some((k) => k.n === G.n)) D.ana = G.n;
     isleCevap(G.n, o === q.a); G.damga = !onceden && bitti(k); const konuBitti = G.damga; ust(); konuSeridi(k); soruCiz(k);
     duyur(o === q.a ? "Doğru cevap." + (konuBitti ? " Bu konu bitti." : "") : "Yanlış. Doğru cevap: " + q.o[q.a]);
-    const s = $(".sonuc-satir"), ic = $(".soru-ic"); ic.scrollTop += s.getBoundingClientRect().top - ic.getBoundingClientRect().top - 32;
+    const ic = $(".soru-ic"); if (ic.scrollHeight > ic.clientHeight + 1) ic.scrollTop = ic.scrollHeight;
     $("[data-ileri]").focus({ preventScroll: true });
   }
   // The answers are already gone from the record; the eraser only shows it.
@@ -223,10 +266,10 @@
     const g = G, n = $(".noktalar"), son = () => { if (G !== g) return; if (D.sekme === "coz") ac(ilk); else { D.sira = ilk; G = null; kaydet(); ust(); } duyur(k.ad + " konusu sıfırlandı."); };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return son();
     g.siliniyor = true; n.insertAdjacentHTML("beforeend", '<span class="silgi" aria-hidden="true"></span>');
-    const w = Math.min(n.clientWidth, $$("button", n).length * 46), t = 800, e = n.lastElementChild;
+    const w = Math.min(n.clientWidth, $$("[data-n]", n).length * 46), t = 800, e = n.lastElementChild;
     e.animate([0, .2, .4, .6, .8, 1].map((x, i) => ({ transform: `translate(${x * w - 40}px, ${i % 2 ? 9 : -5}px) rotate(${i % 2 ? -4 : -12}deg)` })), { duration: t, easing: "linear", fill: "both" });
-    $$("button", n).forEach((x) => setTimeout(() => { x.className = ""; }, t * Math.min(1, (x.offsetLeft - n.offsetLeft + 30) / w)));
-    const d = $(".konu-sil .damga"); if (d) d.remove();
+    $$("[data-n]", n).forEach((x) => setTimeout(() => { x.className = ""; }, t * Math.min(1, (x.offsetLeft - n.offsetLeft + 30) / w)));
+    const d = $(".soru .damga"); if (d) d.remove();
     setTimeout(son, t + 60);
   }
   function ileri() {
@@ -241,16 +284,16 @@
     if (d.k) { const k = KONULAR.find((x) => x.id === d.k); return ac(k.sorular.find((n) => durum(n) !== "d") || k.sorular[0]); }
     if ("yeniden" in d) return ac(G.n, true, true);
     if ("konusil" in d) {
-      if (!d.emin) { d.emin = 1; b.textContent = "Emin misin? Cevaplar silinir"; return; }
+      if (!d.emin) { d.emin = 1; b.lastElementChild.textContent = "Emin misin?"; b.classList.add("emin"); return; }
       const k = konuOf[G.n], hepsi = [...k.sorular, "i-" + k.id];
       hepsi.forEach((n) => { delete D.c[n]; delete D.sec[n]; delete KR[n]; }); D.kuyruk = D.kuyruk.filter((x) => !hepsi.includes(x.n)); if (hepsi.includes(D.ana)) D.ana = null;
       kaydet(); b.disabled = true; return silgi(k, hepsi[0]);
     }
     if (d.n) return ac(d.n); if (d.o !== undefined) return cevapla(+d.o); if (d.g) return gorunum(d.g); if (d.git) return git(d.git);
-    if ("kar" in d) { D.kar = !D.kar; kaydet(); soruCiz(konuOf[G.n]); if (D.kar) $(".karalama canvas").scrollIntoView({ block: "nearest" }); return $("[data-kar]").focus({ preventScroll: true }); }
+    if (d.neden !== undefined) { G.goster = G.goster === +d.neden ? "neden" : +d.neden; panelCiz(); return duyur($(".panel-ic").textContent); }
+    if (d.p) { G.goster = G.goster === d.p ? (G.sec === null ? "" : "neden") : d.p; if (d.p === "kar" && G.sec === null) { D.kar = G.goster === "kar"; kaydet(); } panelCiz(); sigdir(); const f = $(`[data-p=${d.p}]`); f.focus({ preventScroll: true }); if (d.p === "kar" && G.goster === "kar") f.scrollIntoView({ block: "nearest" }); else if (d.p !== "kar") duyur($(".panel-ic").textContent); return; }
     if ("sil" in d) { delete KR[G.n]; return karala(); }
     if ("mola" in d) { basla = Date.now(); return molaCiz(); }
-    if ("basit" in d) { G.basit = true; soruCiz(konuOf[G.n]); const x = $(".basit"); x.scrollIntoView({ block: "nearest" }); $("[data-ileri]").focus({ preventScroll: true }); return duyur(x.textContent); }
     if ("ileri" in d) return ileri(); if ("geri" in d) { const i = SIRA.indexOf(G.n); return ac(SIRA[(i - 1 + SIRA.length) % SIRA.length]); }
     if (d.dn) return denemeBasla(+d.dn); if (d.ds !== undefined) { D.sinav.yer = +d.ds; D.sinav.sor = false; kaydet(); return sinavCiz(true); }
     if (d.dc !== undefined) { D.sinav.cvp[D.sinav.yer] = +d.dc; kaydet(); sinavCiz(); return $(`[data-dc="${d.dc}"]`).focus(); }
@@ -263,7 +306,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || $("#plan").open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest(".sim")) return;
     const i = "abcde".indexOf(e.key.toLowerCase()) >= 0 && e.key.length === 1 ? "abcde".indexOf(e.key.toLowerCase()) : "12345".indexOf(e.key), tus = i >= 0 && e.key.length === 1;
     if (D.sekme === "coz" && $(".iki")) {
-      if (tus) { cevapla(G.sira[i]); e.preventDefault(); }
+      if (tus) { if (G.sec === null) cevapla(G.sira[i]); else $(`[data-neden="${G.sira[i]}"]`).click(); e.preventDefault(); }
       else if (e.key === "Enter" && G.sec !== null && e.target.tagName !== "BUTTON") { e.preventDefault(); ileri(); }
       else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.target.closest("pre,.tablo,.sekmeler")) { e.preventDefault(); $(e.key === "ArrowRight" ? "[data-ileri]" : "[data-geri]").click(); }
     } else if (D.sekme === "deneme" && D.sinav && !D.sinav.bitti) {
@@ -340,6 +383,23 @@
     const y = SIRA.filter((n) => D.kuyruk.some((k) => k.n === n));
     ana.innerHTML = `<div class="tek"><h1 class="el">Kopya kâğıdı</h1><p class="giris">Cebine değil, aklına koymak için. Sınavdan hemen önce yalnız bunu oku.</p><p class="yazdirma"><button type="button" class="dugme" data-yazdir>Yazdır</button></p><h2>Hâlâ tekrar bekleyenler</h2>${y.length ? yanlisListe(y) : `<p>${Object.keys(D.c).length ? "Tekrar bekleyen soru yok." : "Henüz soru çözmedin. Yanlış yaptıkların burada birikecek."}</p>`}<h2>Konu konu</h2><div class="kartlar">${KONULAR.map((k, i) => `<section class="kart"><h3>${i + 1}. ${esc(k.kisa)}</h3><ul>${k.kart.map((x) => `<li>${md(x)}</li>`).join("")}</ul></section>`).join("")}</div><p class="yazdirma"><button type="button" class="bag" data-sifirla>Soru cevaplarımı sıfırla</button></p></div>`;
   }
+
+  /* ---------- new version check ----------
+     The host lets browsers keep files for ten minutes and an open tab never asks again, so the page asks for surum.txt itself.
+     Everything the reader did is in localStorage; reloading loses only the scratch drawings. */
+  const SURUM = document.documentElement.dataset.surum;
+  async function surumBak(sessiz) {
+    if (!/^http/.test(location.protocol) || !SURUM) return;
+    try {
+      const r = await fetch("surum.txt?t=" + Date.now(), { cache: "no-store" }), y = r.ok ? (await r.text()).trim() : "";
+      if (!/^\d{8,14}$/.test(y) || y === SURUM) return;
+      const sinavda = D.sinav && !D.sinav.bitti && D.sekme === "deneme";
+      if (sessiz && !sinavda && sessionStorage.getItem("pp-surum") !== y) { sessionStorage.setItem("pp-surum", y); return location.replace(location.pathname + "?v=" + y); }
+      if (!$("#yeni")) { document.body.insertAdjacentHTML("beforeend", '<p id="yeni" role="status">Site güncellendi. <button type="button" class="bag">Yenile</button></p>'); $("#yeni button").onclick = () => location.replace(location.pathname + "?v=" + y + "-" + Date.now()); }
+    } catch (e) { /* offline: try again later */ }
+  }
+  if (/^\?v=/.test(location.search)) history.replaceState(null, "", location.pathname);
+  surumBak(true); document.addEventListener("visibilitychange", () => { if (!document.hidden) surumBak(true); }); setInterval(() => { if (!document.hidden) surumBak(false); }, 3 * DK);
 
   let basla = Date.now(), sonHareket = Date.now();
   ["pointerdown", "keydown", "wheel"].forEach((t) => addEventListener(t, () => { const n = Date.now(); if (n - sonHareket > 5 * DK) { basla = n; molaCiz(); } sonHareket = n; }, { passive: true }));

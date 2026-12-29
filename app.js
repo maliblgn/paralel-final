@@ -73,9 +73,11 @@
   const soruOf = (n) => typeof n === "number" ? Object.assign({}, SORULAR[n - 1], { e: ACIKLAMA[n].e, b: ACIKLAMA[n].b, bolum: ACIKLAMA[n].s }) : IKIZ[n.slice(2)];
   if (!SIRA.includes(D.sira)) D.sira = 1;
   // c[n]: d = right in a row, y = ever wrong, ilk = first answer was right, son = last result
-  const durum = (n) => { const c = D.c[n]; return !c ? "" : c.son && !D.kuyruk.some((k) => k.n === n) ? "d" : "y"; };
+  const durum = (n) => { const c = D.c[n]; return !c ? "" : c.son ? "d" : "y"; };
   const bitti = (k) => k.sorular.every((n) => durum(n) === "d");
   const damga = (vur) => `<span class="damga${vur ? " vur" : ""}" aria-hidden="true">BİTTİ</span>`;
+  // Still to be fixed; a question put right once may come back one more time, but it no longer counts as open.
+  const acik = () => SIRA.filter((n) => durum(n) !== "d" && D.kuyruk.some((k) => k.n === n));
   function isleCevap(n, dogru) {
     const c = D.c[n] || (D.c[n] = { d: 0, y: 0, ilk: dogru });
     c.son = dogru; c.d = dogru ? c.d + 1 : 0; if (!dogru) c.y = 1;
@@ -101,7 +103,7 @@
   function ust() {
     $("#sekmeler").innerHTML = SEKME.map(([k, a]) => `<button type="button" data-s="${k}" ${D.sekme === k ? 'aria-current="page"' : ""}>${a}</button>`).join("");
     const t = SORULAR.filter((q) => durum(q.n) === "d").length;
-    $("#ilerleme").innerHTML = `${cetele(t)}<span>${t} / 60${D.kuyruk.length ? `, ${D.kuyruk.length} tekrar` : ""}</span>`; $("#ilerleme").title = `${t} soru öğrenildi`;
+    $("#ilerleme").innerHTML = `${cetele(t)}<span>${t} / 60${acik().length ? `, ${acik().length} tekrar` : ""}</span>`; $("#ilerleme").title = `${t} soru öğrenildi`;
   }
   const DK = 60000, UYKU = [+new Date(2026, 11, 30, 0, 30), +new Date(2026, 11, 30, 8, 30)];
   const uyanik = (t = Date.now()) => (SINAV - t - Math.max(0, UYKU[1] - Math.max(t, UYKU[0]))) / DK;
@@ -179,12 +181,12 @@
     p.scrollTo({ top: ust, behavior: yumusak && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
   }
   function soruCiz(k) {
-    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, tekrar = D.kuyruk.some((x) => x.n === G.n);
+    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, dogru = cvp && G.sec === q.a, tekrar = D.kuyruk.some((x) => x.n === G.n);
     const ic = $(".soru-ic"), nokta = [...k.sorular, "i-" + k.id];
     const kisa = q.o.every((o) => o.replace(/[~`*]/g, "").length <= 24);
     ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", tekrar edilecek" : ""}">${ad}</button>`; }).join("") +
       (GERI && GERI.id === k.id ? `<button type="button" class="mini geri" data-geral>${ikon("yeniden")}<span>Geri al</span></button>` : `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} aria-label="Bu bölümü sıfırla" title="Bu bölümdeki cevaplarını temizler, soruları baştan çözersin">${ikon("silgi")}<span>Bu bölümü sıfırla</span></button>`) + `</nav>` +
-      `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
+      `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? dogru ? ", bir kez daha soracağım" : ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
       `<ol class="siklar ${kisa ? "kisa" : ""}" aria-label="Şıklar">` + G.sira.map((o, i) => {
         const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "diger";
         return `<li class="${c}"><button type="button" class="sik ${c}" ${cvp ? "data-neden" : "data-o"}="${o}"><span class="harf" aria-hidden="true">${HARF[i]}${c === "d" ? KALEM.halka : c === "y" ? KALEM.carpi : ""}</span><span><span class="${c === "y" ? "cizik" : ""}">${sikMetni(q.o[o])}</span>${c === "d" ? '<span class="gizli"> doğru cevap</span>' : c === "y" ? '<span class="gizli"> senin seçimin, yanlış</span>' : ""}</span></button></li>`;
@@ -382,7 +384,7 @@
 
   /* ---------- last look ---------- */
   function son() {
-    const y = SIRA.filter((n) => D.kuyruk.some((k) => k.n === n));
+    const y = acik();
     ana.innerHTML = `<div class="tek"><h1 class="el">Kopya kâğıdı</h1><p class="giris">Cebine değil, aklına koymak için. Sınavdan hemen önce yalnız bunu oku.</p><p class="yazdirma"><button type="button" class="dugme" data-yazdir>Yazdır</button></p><h2>Hâlâ tekrar bekleyenler</h2>${y.length ? yanlisListe(y) : `<p>${Object.keys(D.c).length ? "Tekrar bekleyen soru yok." : "Henüz soru çözmedin. Yanlış yaptıkların burada birikecek."}</p>`}<h2>Konu konu</h2><div class="kartlar">${KONULAR.map((k, i) => `<section class="kart"><h3>${i + 1}. ${esc(k.kisa)}</h3><ul>${k.kart.map((x) => `<li>${md(x)}</li>`).join("")}</ul></section>`).join("")}</div><p class="yazdirma"><button type="button" class="bag" data-sifirla>Soru cevaplarımı sıfırla</button></p></div>`;
   }
 

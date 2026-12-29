@@ -72,18 +72,19 @@
   const konuOf = {}; KONULAR.forEach((k) => { k.sorular.forEach((n) => (konuOf[n] = k)); konuOf["i-" + k.id] = k; });
   const soruOf = (n) => typeof n === "number" ? Object.assign({}, SORULAR[n - 1], { e: ACIKLAMA[n].e, b: ACIKLAMA[n].b, bolum: ACIKLAMA[n].s }) : IKIZ[n.slice(2)];
   if (!SIRA.includes(D.sira)) D.sira = 1;
+  D.kuyruk = D.kuyruk.filter((k) => !(D.c[k.n] && D.c[k.n].son)); // older records queued corrected questions once more
   // c[n]: d = right in a row, y = ever wrong, ilk = first answer was right, son = last result
   const durum = (n) => { const c = D.c[n]; return !c ? "" : c.son ? "d" : "y"; };
   const bitti = (k) => k.sorular.every((n) => durum(n) === "d");
   const damga = (vur) => `<span class="damga${vur ? " vur" : ""}" aria-hidden="true">BİTTİ</span>`;
-  // Still to be fixed; a question put right once may come back one more time, but it no longer counts as open.
+  // Still to be fixed. A question put right once is done and does not come back.
   const acik = () => SIRA.filter((n) => durum(n) !== "d" && D.kuyruk.some((k) => k.n === n));
   function isleCevap(n, dogru) {
     const c = D.c[n] || (D.c[n] = { d: 0, y: 0, ilk: dogru });
     c.son = dogru; c.d = dogru ? c.d + 1 : 0; if (!dogru) c.y = 1;
     D.kuyruk = D.kuyruk.filter((k) => k.n !== n);
     D.kuyruk.forEach((k) => k.kalan--);
-    if (!dogru) D.kuyruk.push({ n, kalan: 3 }); else if (c.y && c.d < 2) D.kuyruk.push({ n, kalan: 5 });
+    if (!dogru) D.kuyruk.push({ n, kalan: 3 });
     kaydet();
   }
   function siradaki() {
@@ -181,12 +182,12 @@
     p.scrollTo({ top: ust, behavior: yumusak && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
   }
   function soruCiz(k) {
-    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, dogru = cvp && G.sec === q.a, tekrar = D.kuyruk.some((x) => x.n === G.n);
+    const q = soruOf(G.n), ikiz = typeof G.n === "string", cvp = G.sec !== null, tekrar = D.kuyruk.some((x) => x.n === G.n);
     const ic = $(".soru-ic"), nokta = [...k.sorular, "i-" + k.id];
     const kisa = q.o.every((o) => o.replace(/[~`*]/g, "").length <= 24);
     ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", tekrar edilecek" : ""}">${ad}</button>`; }).join("") +
       (GERI && GERI.id === k.id ? `<button type="button" class="mini geri" data-geral>${ikon("yeniden")}<span>Geri al</span></button>` : `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} aria-label="Bu bölümü sıfırla" title="Bu bölümdeki cevaplarını temizler, soruları baştan çözersin">${ikon("silgi")}<span>Bu bölümü sıfırla</span></button>`) + `</nav>` +
-      `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? dogru ? ", bir kez daha soracağım" : ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
+      `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}${tekrar ? cvp ? ", yine soracağım" : ", tekrar" : ""}</p>` + govde(q) +
       `<ol class="siklar ${kisa ? "kisa" : ""}" aria-label="Şıklar">` + G.sira.map((o, i) => {
         const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "diger";
         return `<li class="${c}"><button type="button" class="sik ${c}" ${cvp ? "data-neden" : "data-o"}="${o}"><span class="harf" aria-hidden="true">${HARF[i]}${c === "d" ? KALEM.halka : c === "y" ? KALEM.carpi : ""}</span><span><span class="${c === "y" ? "cizik" : ""}">${sikMetni(q.o[o])}</span>${c === "d" ? '<span class="gizli"> doğru cevap</span>' : c === "y" ? '<span class="gizli"> senin seçimin, yanlış</span>' : ""}</span></button></li>`;

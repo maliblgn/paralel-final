@@ -285,7 +285,7 @@ const y = acik();
     if ("okudum" in d) { D.okundu[D.ders] = 1; const s = ANLATIM[ANLATIM.findIndex((x) => x.id === D.ders) + 1]; if (s) D.ders = s.id; kaydet(); return anlatim(true); }
     if (d.k || d.n) D.tur = null;
     if (d.k) { const k = KONULAR.find((x) => x.id === d.k); return ac(k.sorular.find((n) => durum(n) !== "d") || k.sorular[0]); }
-    if ("yeniden" in d) return ac(G.n, true, true);
+    if ("yeniden" in d) { const n = G.n; delete D.c[n]; delete KR[n]; D.kuyruk = D.kuyruk.filter((x) => x.n !== n); return ac(n, true, true); }
     if ("konusil" in d) {
       const k = konuOf[G.n], hepsi = [...k.sorular, "i-" + k.id], al = (o) => Object.fromEntries(hepsi.filter((n) => o[n]).map((n) => [n, o[n]]));
       GERI = { id: k.id, n: G.n, c: al(D.c), sec: al(D.sec), kuyruk: D.kuyruk.filter((x) => hepsi.includes(x.n)) };

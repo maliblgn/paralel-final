@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const { KONULAR, SORULAR, ACIKLAMA, IKIZ, KLASIK, ANLATIM, SIM } = window;
+  const { KONULAR, SORULAR, ACIKLAMA, IKIZ, KLASIK, ANLATIM, IZLE, KARTLAR, IKILI, SIM } = window;
   const $ = (s, k = document) => k.querySelector(s), $$ = (s, k = document) => [...k.querySelectorAll(s)];
   const SINAV = new Date(2026, 11, 30, 16, 30), ANAHTAR = "pp-final-v1", HARF = "ABCDE";
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -59,7 +59,7 @@
   const simler = (k) => $$("[data-sim]", k).forEach((e) => SIM[e.dataset.sim](e));
 
   /* ---------- saved state ---------- */
-  const bosD = () => ({ c: {}, kuyruk: [], sira: 1, sekme: "coz", sinav: null, sec: {}, yaz: {}, kar: false, ders: "neden", okundu: {} });
+  const bosD = () => ({ c: {}, kuyruk: [], sira: 1, sekme: "coz", sinav: null, sec: {}, yaz: {}, kar: false, ders: "neden", okundu: {}, pr: { bol: "izle", izle: {}, kart: {}, ikili: {} } });
   let D = bosD();
   try {
     const eski = JSON.parse(localStorage.getItem(ANAHTAR) || "{}"); D = Object.assign(D, eski);
@@ -97,9 +97,9 @@
 
   /* ---------- shell ---------- */
   const ana = $("#ana"), duyur = (s) => { $("#duyuru").textContent = s; };
-  const SEKME = [["anlatim", "Anlatım"], ["coz", "Çöz"], ["deneme", "Deneme"], ["klasik", "Klasik"], ["son", "Son bakış"]];
+  const SEKME = [["anlatim", "Anlatım"], ["coz", "Çöz"], ["pratik", "Pratik"], ["deneme", "Deneme"], ["klasik", "Klasik"], ["son", "Son bakış"]];
   function ust() {
-    $("#sekmeler").innerHTML = SEKME.map(([k, a]) => `<button type="button" data-s="${k}" ${D.sekme === k ? 'aria-current="page"' : ""}>${a}</button>`).join("");
+    $("#sekmeler").innerHTML = SEKME.map(([k, a]) => `<button type="button" data-s="${k}" ${D.sekme === k ? 'aria-current="page"' : ""}>${a.replace(" bakış", "<span> bakış</span>")}</button>`).join("");
     const t = SORULAR.filter((q) => durum(q.n) === "d").length;
     $("#ilerleme").innerHTML = `${cetele(t)}<span>${t} / 60${yanlis() ? `, ${yanlis()} yanlış` : ""}</span>`; $("#ilerleme").title = `${t} soru öğrenildi`;
   }
@@ -110,7 +110,7 @@
     if (b.dataset.v === v) return; b.dataset.v = v;
     b.innerHTML = f > 0 ? `<span>Sınava</span> <b>${sa ? sa + " sa " : ""}${dk % 60} dk</b>` : "<b>Plan</b>";
   }
-  function git(s) { D.sekme = s; kaydet(); ust(); ({ anlatim, coz, deneme, klasik, son })[s](); }
+  function git(s) { D.sekme = s; kaydet(); ust(); ({ anlatim, coz, pratik, deneme, klasik, son })[s](); }
   $("#sekmeler").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { git(b.dataset.s); $(`#sekmeler [data-s=${b.dataset.s}]`).focus(); } });
   $("#tema").innerHTML = ikon("tema");
   $("#tema").addEventListener("click", () => { const r = document.documentElement, t = r.dataset.theme === "dark" ? "light" : "dark"; r.dataset.theme = t; try { localStorage.setItem("pp-tema", t); } catch (e) { /* ignore */ } });
@@ -280,6 +280,7 @@ const y = acik();
   }
   ana.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || b.closest(".sim")) return; const d = b.dataset;
+    if (d.pr) return pratikBas(d.pr, d.deger);
     if (d.ders) { D.ders = d.ders; kaydet(); return anlatim(true); }
     if ("okudum" in d) { D.okundu[D.ders] = 1; const s = ANLATIM[ANLATIM.findIndex((x) => x.id === D.ders) + 1]; if (s) D.ders = s.id; kaydet(); return anlatim(true); }
     if (d.k || d.n) D.tur = null;
@@ -304,7 +305,7 @@ const y = acik();
     if ("dbitir" in d) { const bos = D.sinav.q.length - Object.keys(D.sinav.cvp).length; if (bos && !D.sinav.sor) { D.sinav.sor = true; sinavCiz(); return $("[data-dbitir]").focus(); } return denemeBitir(); }
     if ("dyeni" in d) { D.sinav = null; kaydet(); return deneme(); }
     if ("yazdir" in d) return window.print();
-    if ("sifirla" in d) { if (!d.emin) { d.emin = 1; b.textContent = "Emin misin? Bütün cevaplar silinir"; return; } const { yaz, ders, okundu } = D; D = Object.assign(bosD(), { yaz, ders, okundu }); D.sekme = "son"; G = null; GERI = null; kaydet(); ust(); return son(); }
+    if ("sifirla" in d) { if (!d.emin) { d.emin = 1; b.textContent = "Emin misin? Bütün cevaplar silinir"; return; } const { yaz, ders, okundu, pr } = D; D = Object.assign(bosD(), { yaz, ders, okundu, pr }); D.sekme = "son"; G = null; GERI = null; kaydet(); ust(); return son(); }
   });
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || $("#plan").open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.closest(".sim")) return;
@@ -313,6 +314,8 @@ const y = acik();
       if (tus) { if (G.sec === null) cevapla(G.sira[i]); else $(`[data-neden="${G.sira[i]}"]`).click(); e.preventDefault(); }
       else if (e.key === "Enter" && G.sec !== null && e.target.tagName !== "BUTTON") { e.preventDefault(); ileri(); }
       else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.target.closest("pre,.tablo,.sekmeler")) { e.preventDefault(); $(e.key === "ArrowRight" ? "[data-ileri]" : "[data-geri]").click(); }
+    } else if (D.sekme === "pratik" && D.pr.bol === "izle" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      const b = $(`.pr-alt [data-deger="${e.key === "ArrowRight" ? 1 : -1}"]`); if (b && !b.disabled) { e.preventDefault(); b.click(); }
     } else if (D.sekme === "deneme" && D.sinav && !D.sinav.bitti) {
       const S = D.sinav;
       if (tus) { S.cvp[S.yer] = S.s[S.yer][i]; kaydet(); sinavCiz(); }
@@ -367,6 +370,49 @@ const y = acik();
     simler($(".anlat"));
     const n = $(".dersler"), s = $("[aria-current]", n); n.scrollLeft = s.offsetLeft - n.offsetLeft - 60;
     if (odak) $("#ders-ad").focus({ preventScroll: true });
+  }
+
+  /* ---------- practice: watch the code, flash cards, look-alike pairs ---------- */
+  const P = { kod: 0, adim: 0, deste: null, arka: false, ikili: 0, sira: null, gecti: [], uyari: "" };
+  function pratik(odak) {
+    const b = D.pr.bol, say = (k) => Object.keys(D.pr[k]).length, eski = $(".pratik"), y = eski ? eski.scrollTop : 0;
+    ana.innerHTML = `<div class="tek pratik"><nav class="secim pr-bol" aria-label="Pratik türü">${[["izle", "Kodu izle", IZLE.length], ["kart", "Ezber kartları", KARTLAR.length], ["ikili", "Karıştırılan ikililer", IKILI.length]].map(([k, a, n]) => `<button type="button" data-pr="bol" data-deger="${k}" aria-pressed="${k === b}">${a} <small>${say(k)}/${n}</small></button>`).join("")}</nav>${{ izle: izleCiz, kart: kartCiz, ikili: ikiliCiz }[b]()}</div>`;
+    $(".pratik").scrollTop = y; const l = $(".pr-kod"), s = l && $("[aria-pressed=true]", l); if (s) l.scrollLeft = s.offsetLeft - 40;
+    if (odak) { const x = $(odak) || $(".pr-alt button:not(:disabled)"); if (x) x.focus({ preventScroll: true }); }
+  }
+  const prD = (k, v, a, sinif = "dugme", ek = "") => `<button type="button" class="${sinif}" data-pr="${k}" data-deger="${v}" ${ek}>${a}</button>`;
+  function izleCiz() {
+    const K = IZLE[P.kod], a = K.adim[P.adim], son = P.adim === K.adim.length - 1, ad = (i) => K.adlar ? K.adlar[i] : "T" + i, kisa = (i) => K.kisa ? K.kisa[i] : "T" + i;
+    return `<div class="secim pr-kod" role="group" aria-label="Kodlar">${IZLE.map((x, i) => `<button type="button" data-pr="kod" data-deger="${i}" aria-pressed="${i === P.kod}">${esc(x.ad)}${D.pr.izle[x.id] ? ' <span class="oldu">✓</span><span class="gizli"> izlendi</span>' : ""}</button>`).join("")}</div>
+      <div class="sahne"><pre class="izle-kod"><code>${window.renk(K.kod).split("\n").map((l, i) => { const t = a[0].map((x, j) => x === i ? `<i class="t${j}">${kisa(j)}</i>` : "").join(""); return `<span class="sat ${t ? "var" : ""}"><span class="kim">${t}</span><span>${l || " "}</span></span>`; }).join("")}</code></pre>
+      <div class="izle-yan"><p class="deg">${esc(a[2])}</p><div class="isciler">${a[1].map((t, j) => `<div class="t${j} ${a[0][j] === null ? "yok" : ""}"><b>${ad(j)}</b><span>${esc(t) || "yok"}</span></div>`).join("")}</div>
+      <p class="izle-not" role="status">${esc(a[3])}${son ? ` <b>Ekranda: ${esc(K.cikti || K.sonuc)}</b>` : ""}</p>
+      <div class="pr-alt">${prD("adim", -1, ikon("sol") + "Geri", "dugme", P.adim ? "" : "disabled")}<span>${P.adim + 1} / ${K.adim.length}</span>${son ? prD("kod", (P.kod + 1) % IZLE.length, "Sonraki kod" + ikon("sag"), "dugme ana") : prD("adim", 1, "İleri" + ikon("sag"), "dugme ana")}</div></div></div>`;
+  }
+  function kartCiz() {
+    if (!P.deste) { P.deste = karistir(KARTLAR.length).filter((i) => !D.pr.kart[i]); P.arka = false; }
+    const n = KARTLAR.length, k = KARTLAR[P.deste[0]], b = n - P.deste.length;
+    if (!k) return `<h1 class="el">Deste bitti.</h1><p class="giris">${n} kartın hepsini bildin. İstersen baştan karıştır.</p><div class="pr-alt">${prD("karis", 1, "Desteyi baştan karıştır", "dugme ana")}</div>`;
+    return `<div class="deste"><p class="kalan">${b} kart bildin, ${P.deste.length} kart kaldı.</p><button type="button" class="ekart ${P.arka ? "arka" : ""}" data-pr="cevir"><small>${k[0]}</small><span>${md(P.arka ? k[2] : k[1])}</span></button>
+      <div class="pr-alt">${P.arka ? prD("bildim", 0, "Bir daha göster") + prD("bildim", 1, "Biliyordum", "dugme ana") : prD("cevir", 1, "Cevabı göster", "dugme ana")}</div></div>`;
+  }
+  function ikiliCiz() {
+    const K = IKILI[P.ikili]; if (!P.sira) { P.sira = karistir(K[2].length); P.gecti = []; P.uyari = ""; }
+    const s = K[2][P.sira[P.gecti.length]], kutu = (y) => `<div class="ikutu"><h3>${esc(K[y])}</h3><ul>${P.gecti.map((i) => K[2][i]).filter((x) => x[1] === y).map((x) => `<li>${esc(x[0])}</li>`).join("")}</ul></div>`;
+    return `<div class="secim pr-kod" role="group" aria-label="İkililer">${IKILI.map((x, i) => `<button type="button" data-pr="ikili" data-deger="${i}" aria-pressed="${i === P.ikili}">${esc(x[0])} / ${esc(x[1])}${D.pr.ikili[i] ? ' <span class="oldu">✓</span><span class="gizli"> tamam</span>' : ""}</button>`).join("")}</div>
+      <div class="ikilik">${s ? `<p class="cumle"><span>${esc(s[0])}</span></p><div class="pr-alt ort">${prD("yer", 0, esc(K[0]))}${prD("yer", 1, esc(K[1]))}</div><p class="uyari" role="status">${P.uyari}</p>` : `<p class="cumle bitti" role="status">${esc(K[3])}</p><div class="pr-alt ort">${prD("ikili", P.ikili, "Bir daha")}${prD("ikili", (P.ikili + 1) % IKILI.length, "Sonraki ikili" + ikon("sag"), "dugme ana")}</div><p class="uyari"></p>`}<div class="ikutular">${kutu(0)}${kutu(1)}</div></div>`;
+  }
+  function pratikBas(k, v) {
+    if (k === "bol") { D.pr.bol = v; kaydet(); return pratik(`[data-pr=bol][data-deger=${v}]`); }
+    if (k === "kod") { P.kod = +v; P.adim = 0; return pratik('.pr-alt [data-deger="1"]'); }
+    if (k === "adim") { const K = IZLE[P.kod]; P.adim = Math.max(0, Math.min(K.adim.length - 1, P.adim + +v)); if (P.adim === K.adim.length - 1) { D.pr.izle[K.id] = 1; kaydet(); } return pratik(+v > 0 ? ".pr-alt .ana" : '.pr-alt [data-deger="-1"]:not(:disabled)'); }
+    if (k === "cevir") { P.arka = !P.arka; pratik(".pr-alt .ana"); return duyur($(".ekart span").textContent); }
+    if (k === "bildim") { const i = P.deste.shift(); if (+v) { D.pr.kart[i] = 1; kaydet(); } else P.deste.splice(Math.min(4, P.deste.length), 0, i); P.arka = false; pratik(".pr-alt .ana"); return duyur(($(".ekart span") || $("h1")).textContent); }
+    if (k === "karis") { D.pr.kart = {}; P.deste = null; kaydet(); return pratik(".pr-alt .ana"); }
+    if (k === "ikili") { P.ikili = +v; P.sira = null; return pratik(".pr-alt button"); }
+    const K = IKILI[P.ikili], i = P.sira[P.gecti.length];
+    if (K[2][i][1] === +v) { P.gecti.push(i); P.uyari = ""; if (P.gecti.length === K[2].length) { D.pr.ikili[P.ikili] = 1; kaydet(); } } else P.uyari = "Tersi. Bir daha dene.";
+    pratik(P.gecti.length === K[2].length ? ".pr-alt .ana" : `.pr-alt [data-deger="${v}"]`);
   }
 
   /* ---------- open-ended questions ---------- */

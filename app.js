@@ -110,7 +110,7 @@
     if (b.dataset.v === v) return; b.dataset.v = v;
     b.innerHTML = f > 0 ? `<span>Sınava</span> <b>${sa ? sa + " sa " : ""}${dk % 60} dk</b>` : "<b>Plan</b>";
   }
-  function git(s) { D.sekme = s; kaydet(); ust(); ({ anlatim, coz, pratik, deneme, klasik, son })[s](); hocaKoy(s); }
+  function git(s) { D.sekme = s; kaydet(); ust(); ({ anlatim, coz: dolu() ? defterDolu : coz, pratik, deneme, klasik, son })[s](); hocaKoy(s); }
   $("#sekmeler").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { git(b.dataset.s); $(`#sekmeler [data-s=${b.dataset.s}]`).focus(); } });
   $("#tema").innerHTML = ikon("tema");
   $("#tema").addEventListener("click", () => { const r = document.documentElement, t = r.dataset.theme === "dark" ? "light" : "dark"; r.dataset.theme = t; try { localStorage.setItem("pp-tema", t); } catch (e) { /* ignore */ } });
@@ -183,7 +183,7 @@
     const ic = $(".soru-ic"), nokta = [...k.sorular, "i-" + k.id];
     const kisa = q.o.every((o) => o.replace(/[~`*]/g, "").length <= 24);
     ic.innerHTML = `<nav class="noktalar" aria-label="Bu konunun soruları">` + nokta.map((n) => { const d = durum(n), ad = typeof n === "string" ? "İkiz" : n; return `<button type="button" data-n="${n}" class="${d}" ${n === G.n ? 'aria-current="true"' : ""} aria-label="${typeof n === "string" ? "İkiz soru" : "Soru " + n}${d === "d" ? ", öğrenildi" : d === "y" ? ", yanlış yaptın" : ""}">${ad}</button>`; }).join("") +
-      (GERI && GERI.id === k.id ? `<button type="button" class="mini geri" data-geral>${ikon("yeniden")}<span>Geri al</span></button>` : `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} aria-label="Bu bölümü sıfırla" title="Bu bölümdeki cevaplarını temizler, soruları baştan çözersin">${ikon("silgi")}<span>Bu bölümü sıfırla</span></button>`) + `</nav>` +
+      (GERI && (GERI.id === k.id || GERI.id === "hepsi") ? `<button type="button" class="mini geri" data-geral>${ikon("yeniden")}<span>Geri al</span></button>` : `<button type="button" class="mini" data-konusil ${nokta.some((n) => D.c[n]) ? "" : "disabled"} aria-label="Bu bölümü sıfırla" title="Bu bölümdeki cevaplarını temizler, soruları baştan çözersin">${ikon("silgi")}<span>Bu bölümü sıfırla</span></button>`) + `</nav>` +
       `<p class="kunye">${ikiz ? "İkiz soru, siteye ait" : "Soru " + G.n + " / 60"}</p>` + govde(q) +
       `<ol class="siklar ${kisa ? "kisa" : ""}" aria-label="Şıklar">` + G.sira.map((o, i) => {
         const c = !cvp ? "" : o === q.a ? "d" : o === G.sec ? "y" : "diger";
@@ -278,8 +278,13 @@
   function ileri() {
     if (G.sec === null || G.eski) { const i = SIRA.indexOf(G.n); return ac(SIRA[(i + 1) % SIRA.length]); }
     const n = siradaki(); if (n !== null) return ac(n, true, true);
-const y = acik();
-    ana.innerHTML = `<div class="tek"><h1 class="el">Defter doldu.</h1><p class="tam">${cetele(SORULAR.filter((q) => durum(q.n) === "d").length)}</p><p class="giris">${y.length ? `Bütün soruları gördün. Yanlış kalan ${y.length} soru var, istersen şimdi yalnız onları çöz.` : "60 sorunun hepsi tamam. Şimdi süreli denemede kendini ölç, sonra klasik sorulara geç."}</p><div class="sirali">${y.length ? '<button type="button" class="dugme ana" data-tur>Yanlışlarımı çöz</button>' : ""}<button type="button" class="dugme ${y.length ? "" : "ana"}" data-git="deneme">Denemeye geç</button><button type="button" class="dugme" data-git="klasik">Klasik sorular</button></div></div>`;
+    defterDolu(); $("#bitis-ad").focus({ preventScroll: true });
+  }
+  // Every question answered, none being retried: the question tab opens on the empty page.
+  const dolu = () => SIRA.every((n) => D.c[n]) && !!D.sec[D.sira] && !(D.tur && D.tur.length);
+  function defterDolu() {
+    const y = acik().length, soz = HOCA.soz("cimer", D.hoca === "sert"); G = null; clearTimeout(hocaZ);
+    ana.innerHTML = `<div class="tek bitis"><h1 class="gizli" id="bitis-ad" tabindex="-1">Bütün soruları çözdün</h1>${D.hoca === "yok" ? `<p class="giris">${esc(soz)}</p>` : `<div class="hoca-yan kenar"><p class="hbalon" role="status">${esc(soz)}</p><button type="button" class="hoca tam" data-hoca aria-label="Hocaya tıkla">${HOCA.ciz("klasik")}</button></div>`}<div class="sirali"><button type="button" class="dugme ana" data-hepsisil>${ikon("silgi")}CİMER'e yaz, hepsini sıfırla</button>${y ? `<button type="button" class="dugme" data-tur>Yanlışlarımı çöz (${y})</button>` : ""}<button type="button" class="dugme" data-bak>Cevaplarıma bak</button></div></div>`;
   }
   ana.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || b.closest(".sim")) return; const d = b.dataset;
@@ -297,7 +302,15 @@ const y = acik();
     }
     if (d.n) return ac(d.n); if (d.o !== undefined) return cevapla(+d.o); if (d.g) return gorunum(d.g); if (d.git) return git(d.git);
     if ("tur" in d) { D.tur = acik(); return ac(D.tur.shift(), true, true); }
-    if ("geral" in d) { const g = GERI; GERI = null; Object.assign(D.c, g.c); Object.assign(D.sec, g.sec); D.kuyruk.push(...g.kuyruk); ac(g.n); return duyur("Cevapların geri geldi."); }
+    if ("hepsisil" in d) {
+      GERI = { id: "hepsi", n: D.sira, c: D.c, sec: D.sec, kuyruk: D.kuyruk };
+      D.c = {}; D.sec = {}; D.kuyruk = []; D.tur = null; Object.keys(KR).forEach((n) => delete KR[n]);
+      ac(SIRA[0]); const g = G;
+      setTimeout(() => { if (G === g && g.sec === null) hocaSoyle("silgi", "silgi"); }, 150); // the new page is measured once first, which redraws the panel
+      return duyur("Bütün cevapların sıfırlandı. Geri al düğmesiyle dönebilirsin.");
+    }
+    if ("bak" in d) return ac(SIRA[0]);
+    if ("geral" in d) { const g = GERI; GERI = null; Object.assign(D.c, g.c); Object.assign(D.sec, g.sec); D.kuyruk.push(...g.kuyruk); if (g.id === "hepsi") { D.sira = g.n; git("coz"); } else ac(g.n); return duyur("Cevapların geri geldi."); }
     if ("hoca" in d) return hocaTikla();
     if (d.hocadil) { D.hoca = d.hocadil; kaydet(); return git("son"); }
     if (d.neden !== undefined) { G.goster = G.goster === +d.neden ? "neden" : +d.neden; panelCiz(); return duyur($(".panel-ic").textContent); }
@@ -386,7 +399,7 @@ const y = acik();
     if (G.canli || poz) { G.canli = false; hocaCanlan(e, p); }
   }
   function hocaKoy(sekme, poz, soz) {
-    clearTimeout(hocaZ); const eski = $(".hoca-yan"); if (eski) eski.remove();
+    clearTimeout(hocaZ); const eski = $(".hoca-yan:not(.bitis > *)"); if (eski) eski.remove();
     if (sekme === "coz" || D.hoca === "yok") return;
     hocaP = poz || (sekme === "deneme" && D.sinav && D.sinav.bitti ? "son" : sekme);
     if (sekme === "deneme" && !poz && D.sinav && D.sinav.bitti) { const S = D.sinav, y = S.q.filter((n, i) => S.cvp[i] === soruOf(n).a).length / S.q.length; hocaP = y >= .85 ? "bitti" : y >= .5 ? "dogru" : "yanlis"; soz = HOCA.soz(y >= .85 ? "iyi" : y >= .5 ? "orta" : "kotu", D.hoca === "sert"); }
@@ -401,11 +414,11 @@ const y = acik();
   }
   function hocaSoyle(poz, soz, sonra = 5000) {
     if (D.hoca === "yok") return; clearTimeout(hocaZ); const L = HOCA.soz(soz, D.hoca === "sert");
-    if (D.sekme === "coz") {
+    if (D.sekme === "coz" && !$(".bitis")) {
       const p = $(".panel-ic"); if (!p || !$(".soru-ic").hasAttribute("data-hoca")) return;
       const g = G; if (g.goster !== "kar") p.innerHTML = `<p>${esc(L)}</p>`; hocaCiz(poz);
       hocaZ = setTimeout(() => { if (G === g && $(".panel")) { const mh = $(".panel").style.minHeight; panelCiz(); $(".panel").style.minHeight = mh; } }, sonra);
-    } else { const h = $(".hoca-yan"); if (!h) return; $(".hbalon", h).textContent = L; $(".hoca", h).innerHTML = HOCA.ciz(poz, h.classList.contains("satirda")); hocaCanlan($(".hoca", h), poz); const s = D.sekme; hocaZ = setTimeout(() => { if (D.sekme === s) hocaKoy(s); }, sonra); }
+    } else { const h = $(".hoca-yan"); if (!h) return; $(".hbalon", h).textContent = L; $(".hoca", h).innerHTML = HOCA.ciz(poz, h.classList.contains("satirda")); hocaCanlan($(".hoca", h), poz); const s = D.sekme; hocaZ = setTimeout(() => { if (D.sekme !== s) return; if (s !== "coz") return hocaKoy(s); if ($(".bitis")) { $(".hbalon", h).textContent = HOCA.soz("cimer", D.hoca === "sert"); $(".hoca", h).innerHTML = HOCA.ciz("klasik"); } }, sonra); }
   }
   const hocaTikla = () => hocaSoyle("tikla", "tikla", 4000);
   // His eyes follow the pointer, and he falls asleep after two quiet minutes.

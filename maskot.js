@@ -68,6 +68,7 @@ const SOZ = {
   mola: [["Şayet kafan yandıysa kalk bir su iç, dangalak.", "Şayet yorulduysan beş dakika mola ver."]],
   uyku: [["Şayet çalışmayacaksan ben uyuyorum.", "Şayet dinleniyorsan ben de dinleneyim."]],
   tikla: [["Lan! Şayet bir daha dürtersen soruyu zorlaştırırım.", "Şayet beni dürtmek yerine soru çözsen..."], ["Şayet canın sıkıldıysa schedule çöz.", "Şayet canın sıkıldıysa schedule çöz."], ["Şayet gıdıklanıyor muyum diye merak ettiysen: evet.", "Şayet gıdıklanıyor muyum diye merak ettiysen: evet."]],
+  cimer: [["Şayet hepsini yeniden çözmek istiyorsan CİMER'e yaz.", "Şayet hepsini yeniden çözmek istiyorsan CİMER'e yaz."]],
   cozum: [["Şayet kendin yazmadan açtıysan dangalaksın.", "Şayet önce kendin yazdıysan şimdi karşılaştır."]],
   iyi: [["Şayet sınavda da bunu yaparsan elini sıkarım.", "Şayet sınavda da bunu yaparsan tamamsın."]],
   orta: [["Şayet yanlışlarını çözersen kurtarırsın.", "Şayet yanlışlarını çözersen kurtarırsın."]],

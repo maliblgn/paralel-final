@@ -486,9 +486,10 @@
 
   /* ---------- open-ended questions ---------- */
   function klasik() {
-    const gr = [...new Set(KLASIK.map((k) => k.grup))];
-    ana.innerHTML = `<div class="tek"><h1 class="el">Klasik sorular</h1><p class="giris">Sınavın listede olmayan üçte biri için. Geçen yılın soruları ve hocanın kodlarından çıkarılmış benzerleri. Önce kendin yaz, sonra çözümü aç.</p>` + gr.map((g) => `<h2>${g}</h2>` + KLASIK.filter((k) => k.grup === g).map((k) =>
-      `<details class="klasik" data-id="${k.id}"><summary>${esc(k.baslik)}<span>${k.puan ? k.puan + " puan " : ""}${ikon("sag")}</span></summary><div class="ic">${isle(k.soru)}${k.ornek ? pre(k.kod) : ""}<label class="etiket" for="y-${k.id}">Senin cevabın</label><textarea id="y-${k.id}" spellcheck="false">${esc(D.yaz[k.id] || "")}</textarea><button type="button" class="dugme" data-coz="${k.id}" aria-expanded="false" aria-controls="c-${k.id}">Çözümü göster</button><div class="cozum" id="c-${k.id}" hidden></div></div></details>`).join("")).join("") + "</div>";
+    const ih = "Çıkması ihtimal", grup = (k) => k.ihtimal ? ih : k.grup, gr = [ih, ...new Set(KLASIK.map((k) => k.grup))];
+    const sirali = [...KLASIK].sort((a, b) => (a.ihtimal || 99) - (b.ihtimal || 99));
+    ana.innerHTML = `<div class="tek"><h1 class="el">Klasik sorular</h1><p class="giris">Sınavın listede olmayan üçte biri için. Geçen yılın soruları ve hocanın kodlarından çıkarılmış benzerleri. Önce kendin yaz, sonra çözümü aç.</p>` + gr.map((g) => `<h2>${g}</h2>` + (g === ih ? "<p>Derste çözülenler ve sınav için adı geçenler. Vaktin azsa önce bunları yaz.</p>" : "") + sirali.filter((k) => grup(k) === g).map((k) =>
+      `<details class="klasik" data-id="${k.id}"><summary>${esc(k.baslik)}<span>${[k.ihtimal && k.grup, k.puan && k.puan + " puan"].filter(Boolean).join(", ")} ${ikon("sag")}</span></summary><div class="ic">${isle(k.soru)}${k.ornek ? pre(k.kod) : ""}<label class="etiket" for="y-${k.id}">Senin cevabın</label><textarea id="y-${k.id}" spellcheck="false">${esc(D.yaz[k.id] || "")}</textarea><button type="button" class="dugme" data-coz="${k.id}" aria-expanded="false" aria-controls="c-${k.id}">Çözümü göster</button><div class="cozum" id="c-${k.id}" hidden></div></div></details>`).join("")).join("") + "</div>";
     $$("textarea", ana).forEach((t) => t.addEventListener("input", () => { D.yaz[t.id.slice(2)] = t.value; kaydet(); }));
     $$("[data-coz]", ana).forEach((b) => b.addEventListener("click", () => {
       const k = KLASIK.find((x) => x.id === b.dataset.coz), c = $("#c-" + k.id), ac = c.hidden;

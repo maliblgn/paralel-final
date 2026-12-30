@@ -1,4 +1,4 @@
-// Open-ended questions. dil: language used by kontrol/derle.py; beklenen: expected stdout (null = machine dependent).
+// Open-ended questions. dil: language used by kontrol/derle.py; beklenen: expected stdout (null = machine dependent). ihtimal: place in the likely-questions list at the top.
 (function () {
   const R = String.raw;
   window.KLASIK = [
@@ -202,7 +202,7 @@ Değer | İçeride | Bekleyen
 Finaldeki soruyla aynı yöntem. Yalnız burada içeriye aynı anda iki thread girebiliyor.`,
     olcut: ["−2: iki içeride, iki bekliyor", "0: dolu, bekleyen yok", "1: bir içeride, bir yer boş"] },
 
-  { id: "v3", grup: "Geçen yılın vizesi", baslik: "İki section ile dizi toplamı", puan: 30,
+  { id: "v3", ihtimal: 1, grup: "Geçen yılın vizesi", baslik: "İki section ile dizi toplamı", puan: 30,
     soru: R`1000 elemanlı dizinin 0–499 arasını birinci thread, 500–999 arasını ikinci thread toplasın. İkisi bitince ara değerleri ve genel toplamı ekrana yazan, 2 section'lı OpenMP programını yaz.`,
     cozum: R`
 Her thread **kendi değişkenine** (~t1~, ~t2~) toplar, böylece yarış olmaz. ~sections~ sonunda gizli bekleme olduğu için toplama bölgeden sonra güvenle yapılır.
@@ -274,7 +274,7 @@ int main(int argc, char* argv[]) {
 }`, beklenen: null,
     olcut: ["Karakter dizisi", "boyut = BUFFER ile başlatma", "&boyut ile adres verme", "Uzunlukta 1 eksiltme"] },
 
-  { id: "o1", grup: "Benzer kod soruları", baslik: "1'den 1.000.000'a toplam (ödev)", puan: null,
+  { id: "o1", ihtimal: 8, grup: "Benzer kod soruları", baslik: "1'den 1.000.000'a toplam (ödev)", puan: null,
     soru: R`1'den 1.000.000'a kadar sayıları OpenMP ile paralel topla.`,
     cozum: R`
 İki kilit nokta: ~reduction(+: toplam)~ ve ~long long~. Toplam 500.000.500.000 eder, ~int~'e sığmaz.`,
@@ -319,7 +319,7 @@ int main(void) {
 }`, beklenen: "a[1] = 3, a[9999] = 29997",
     olcut: ["parallel for num_threads(8)", "Uygun schedule", "Gereksiz critical ya da reduction yok"] },
 
-  { id: "o3", grup: "Benzer kod soruları", baslik: "Task ile Fibonacci", puan: null,
+  { id: "o3", ihtimal: 4, grup: "Benzer kod soruları", baslik: "Task ile Fibonacci", puan: null,
     soru: R`Özyinelemeli Fibonacci fonksiyonunu task kullanarak paralelleştir ve fib(20) değerini yazdır.`,
     cozum: R`
 Defterdeki not: "task, recursive fonksiyonun içinde olmalı, hem de 2 tane".
@@ -358,7 +358,7 @@ int main(void) {
 }`, beklenen: "fib(20) = 6765",
     olcut: ["Durma koşulu", "İki task, shared ile", "taskwait", "parallel + single"] },
 
-  { id: "o4", grup: "Benzer kod soruları", baslik: "Seri π programını paralel yap", puan: null,
+  { id: "o4", ihtimal: 5, grup: "Benzer kod soruları", baslik: "Seri π programını paralel yap", puan: null,
     soru: R`Hocanın ~pi_squential.c~ dosyasındaki döngüyü paralel hâle getir.
 
 ::kod
@@ -427,7 +427,42 @@ int main(void) {
 }`, beklenen: "Sonuc: 6000.0",
     olcut: ["Tam birleşik yönerge", "[0:N] aralıkları", "to ve tofrom doğru", "reduction(+)"] },
 
-  { id: "o6", grup: "Benzer kod soruları", baslik: "GPU'da matris çarpımı", puan: null,
+  { id: "o7", ihtimal: 6, grup: "Benzer kod soruları", baslik: "CPU'da matris çarpımı", puan: null,
+    soru: R`N × N boyutlu A ve B matrislerinin çarpımını CPU'da 4 thread ile hesapla, sonucu C'ye yaz.`,
+    cozum: R`
+- Dış döngü paylaştırılır: her thread C'nin **ayrı satırlarını** yazar, yarış olmaz.
+- ~toplam~ içeride tanımlı, yani her thread'e özel. Bu yüzden ~reduction~ ve ~critical~ gerekmez.
+- ~j~ ve ~k~ da ~for~ içinde tanımlı. Dışarıda tanımlansalardı ~private(j, k)~ yazmak gerekirdi.
+
+**GPU'dan farkı:** bellek ortak olduğu için ~map~ yok, yalnız ~parallel for~ yeter.`,
+    dil: "c", kod: R`#include <stdio.h>
+#include <omp.h>
+#define N 100
+
+int A[N][N], B[N][N], C[N][N];
+
+int main(void) {
+    for (int i = 0; i < N; i++)
+        for (int j = 0; j < N; j++) {
+            A[i][j] = 1;
+            B[i][j] = 2;
+        }
+
+    #pragma omp parallel for num_threads(4) schedule(static)
+    for (int i = 0; i < N; i++)
+        for (int j = 0; j < N; j++) {
+            int toplam = 0;
+            for (int k = 0; k < N; k++)
+                toplam += A[i][k] * B[k][j];
+            C[i][j] = toplam;
+        }
+
+    printf("C[0][0] = %d, C[99][99] = %d\n", C[0][0], C[99][99]);
+    return 0;
+}`, beklenen: "C[0][0] = 200, C[99][99] = 200",
+    olcut: ["parallel for yalnız dış döngüde", "toplam, j ve k her thread'e özel", "A[i][k] * B[k][j]", "Gereksiz reduction ya da critical yok"] },
+
+  { id: "o6", ihtimal: 7, grup: "Benzer kod soruları", baslik: "GPU'da matris çarpımı", puan: null,
     soru: R`N × N boyutlu A ve B matrislerinin çarpımını GPU'da hesapla, sonucu C'ye yaz.`,
     cozum: R`
 - Yazılan hücre ~C[i][j]~: yalnız i ve j dağıtılır → ~collapse(2)~.
@@ -544,7 +579,7 @@ int main(void) {
 }`, beklenen: "10 11 12 13 14 15 16 17",
     olcut: ["teams, target'ın hemen içinde", "distribute unutulmamış", "A, B to; C from"] },
 
-  { id: "d4", grup: "Defter notlarından", baslik: "İlk 40 Fibonacci: parallel for", puan: null,
+  { id: "d4", ihtimal: 2, grup: "Defter notlarından", baslik: "İlk 40 Fibonacci: parallel for", puan: null,
     soru: R`0'dan 39'a kadar her i için fib(i) değerini 4 thread ile hesapla. Her satırda thread numarasını, i değerini ve sonucu yaz.`,
     cozum: R`
 ~id~ ve ~i~ döngünün içinde tanımlı olduğu için her thread'e özeldir. Satırların sırası her çalıştırmada değişebilir, ama her ~i~ tam bir kez yazılır.
@@ -571,7 +606,7 @@ int main(void) {
 }`, beklenen: null,
     olcut: ["Durma koşulları", "parallel for num_threads(4)", "id döngünün içinde", "Sıranın değişebileceği"] },
 
-  { id: "d5", grup: "Defter notlarından", baslik: "İlk 40 Fibonacci: task", puan: null,
+  { id: "d5", ihtimal: 3, grup: "Defter notlarından", baslik: "İlk 40 Fibonacci: task", puan: null,
     soru: R`Aynı işi bu kez her i için bir görev üreterek yap.`,
     cozum: R`
 - ~single~: görevleri tek thread üretir.

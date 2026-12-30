@@ -485,11 +485,18 @@
   }
 
   /* ---------- open-ended questions ---------- */
+  // Code on the left of each row, its comment on the right; a trailing /* */ is used where the line ends with a backslash.
+  function satirli(kod) {
+    const l = kod.split("\n").map((x) => { const m = x.match(/^(.*?) (?:\/\/ (.*)|\/\* (.*) \*\/ (\\))$/); return m ? [m[1] + (m[4] ? " \\" : ""), m[2] || m[3]] : [x, ""]; });
+    const r = window.renk(l.map((x) => x[0]).join("\n")).split("\n");
+    return `<pre class="satirli" tabindex="0"><code>${l.map((x, i) => `<span class="ks"><span>${r[i] || " "}</span>${x[1] ? `<span class="yor">// ${esc(x[1])}</span>` : ""}</span>`).join("")}</code></pre>`;
+  }
+  const ikiYan = (k) => `<div class="yan"><div class="yan-sol"><h3>Yapısı</h3><ol>${k.yapi.map((x) => `<li>${md(x)}</li>`).join("")}</ol><h3>Anlatım</h3>${isle(k.cozum)}</div><div class="yan-sag"><h3>Soru</h3>${isle(k.soru)}<h3>Kod</h3>${satirli(k.kod)}${k.beklenen ? `<p class="etiket">Ekran çıktısı</p>${pre(k.beklenen)}` : ""}<details class="cevapli" ${D.yaz[k.id] ? "open" : ""}><summary>Kendin yaz</summary><textarea id="y-${k.id}" aria-label="Senin cevabın" spellcheck="false">${esc(D.yaz[k.id] || "")}</textarea><p class="etiket">Cevabında bunlar var mı?</p><ul class="olcut">${k.olcut.map((o) => `<li><label><input type="checkbox"><span>${md(o)}</span></label></li>`).join("")}</ul></details></div></div>`;
   function klasik() {
     const ih = "Çıkması ihtimal", grup = (k) => k.ihtimal ? ih : k.grup, gr = [ih, ...new Set(KLASIK.map((k) => k.grup))];
     const sirali = [...KLASIK].sort((a, b) => (a.ihtimal || 99) - (b.ihtimal || 99));
-    ana.innerHTML = `<div class="tek"><h1 class="el">Klasik sorular</h1><p class="giris">Sınavın listede olmayan üçte biri için. Geçen yılın soruları ve hocanın kodlarından çıkarılmış benzerleri. Önce kendin yaz, sonra çözümü aç.</p>` + gr.map((g) => `<h2>${g}</h2>` + (g === ih ? "<p>Derste çözülenler ve sınav için adı geçenler. Vaktin azsa önce bunları yaz.</p>" : "") + sirali.filter((k) => grup(k) === g).map((k) =>
-      `<details class="klasik" data-id="${k.id}"><summary>${esc(k.baslik)}<span>${[k.ihtimal && k.grup, k.puan && k.puan + " puan"].filter(Boolean).join(", ")} ${ikon("sag")}</span></summary><div class="ic">${isle(k.soru)}${k.ornek ? pre(k.kod) : ""}<label class="etiket" for="y-${k.id}">Senin cevabın</label><textarea id="y-${k.id}" spellcheck="false">${esc(D.yaz[k.id] || "")}</textarea><button type="button" class="dugme" data-coz="${k.id}" aria-expanded="false" aria-controls="c-${k.id}">Çözümü göster</button><div class="cozum" id="c-${k.id}" hidden></div></div></details>`).join("")).join("") + "</div>";
+    ana.innerHTML = `<div class="tek klasikler"><h1 class="el">Klasik sorular</h1><p class="giris">Sınavın listede olmayan üçte biri için. Geçen yılın soruları ve hocanın kodlarından çıkarılmış benzerleri. Önce kendin yaz, sonra çözümü aç.</p>` + gr.map((g) => `<h2>${g}</h2>` + (g === ih ? "<p>Derste çözülenler ve sınav için adı geçenler. Solda yapısı ve anlatımı, sağda soru ve satır satır açıklamalı kod.</p>" : "") + sirali.filter((k) => grup(k) === g).map((k) =>
+      `<details class="klasik" data-id="${k.id}"><summary>${esc(k.baslik)}<span>${[k.ihtimal && k.grup, k.puan && k.puan + " puan"].filter(Boolean).join(", ")} ${ikon("sag")}</span></summary><div class="ic">${k.yapi ? ikiYan(k) : `${isle(k.soru)}${k.ornek ? pre(k.kod) : ""}<label class="etiket" for="y-${k.id}">Senin cevabın</label><textarea id="y-${k.id}" spellcheck="false">${esc(D.yaz[k.id] || "")}</textarea><button type="button" class="dugme" data-coz="${k.id}" aria-expanded="false" aria-controls="c-${k.id}">Çözümü göster</button><div class="cozum" id="c-${k.id}" hidden></div>`}</div></details>`).join("")).join("") + "</div>";
     $$("textarea", ana).forEach((t) => t.addEventListener("input", () => { D.yaz[t.id.slice(2)] = t.value; kaydet(); }));
     $$("[data-coz]", ana).forEach((b) => b.addEventListener("click", () => {
       const k = KLASIK.find((x) => x.id === b.dataset.coz), c = $("#c-" + k.id), ac = c.hidden;

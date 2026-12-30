@@ -375,8 +375,14 @@ const y = acik();
   function hocaCiz(poz) {
     const e = $(".panel .hoca"); if (!e) return;
     const p = poz || (G.sec === null ? "coz" : G.poz || (G.sec === soruOf(G.n).a ? "dogru" : "yanlis"));
-    const tam = $(".panel").clientHeight - $(".panel-bas").offsetHeight >= ($(".soru-ic").clientWidth > 560 ? 160 : 112);
+    const b = $(".panel-ic"); b.style.top = ""; e.style.top = "0"; e.classList.add("tam");
+    const bas = $(".panel-bas").offsetHeight, yer = $(".panel").clientHeight - bas, tam = e.offsetHeight + 4 <= yer;
     e.innerHTML = HOCA.ciz(p, !tam); e.classList.toggle("tam", tam);
+    // Keep him right beside his words: the bubble is centred on his face and its tail points at it.
+    const boy = e.offsetHeight, ust = tam ? 4 : yer - boy, yuz = ust + boy * (tam ? .36 : .5);
+    e.style.top = bas + ust + "px";
+    // Shifted with top, not margin: sigdir() has already measured the panel, so its height must not change.
+    if (!$("canvas", b)) { const by = b.offsetHeight, y0 = b.offsetTop - bas, y = Math.max(y0, Math.min(yuz - by / 2, yer - by - 3)); b.style.top = y - y0 + "px"; b.style.setProperty("--uc", Math.max(12, Math.min(by - 26, yuz - y - 7)) + "px"); }
     if (G.canli || poz) { G.canli = false; hocaCanlan(e, p); }
   }
   function hocaKoy(sekme, poz, soz) {
